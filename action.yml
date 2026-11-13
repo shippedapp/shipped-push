@@ -1,0 +1,61 @@
+name: Shipped push
+description: Send the commits of a git tag range to Shipped, git-tag release tracking for Jira Cloud.
+author: Shipped
+branding:
+  icon: package
+  color: blue
+inputs:
+  component:
+    description: Component name in Shipped (e.g. api)
+    required: true
+  url:
+    description: Ingest URL from Jira > Apps > Shipped > Settings (store it as a secret)
+    required: true
+  secret:
+    description: Ingest secret from Shipped settings (store it as a secret)
+    required: true
+  tag-glob:
+    description: Which tags belong to this component, e.g. v* or api@*
+    default: 'v*'
+  tag:
+    description: Tag to send (default the pushed tag)
+    default: ''
+  paths:
+    description: Monorepo path filter (space separated)
+    default: ''
+  backfill:
+    description: Send the last N matching tags instead of one
+    default: ''
+  skip-prerelease-base:
+    description: Compute ranges from the previous non-pre-release tag
+    default: 'false'
+  no-authors:
+    description: Do not send author names
+    default: 'false'
+  strict:
+    description: Fail the job if Shipped rejects the push
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SHIPPED_URL: ${{ inputs.url }}
+        SHIPPED_SECRET: ${{ inputs.secret }}
+        IN_COMPONENT: ${{ inputs.component }}
+        IN_TAG_GLOB: ${{ inputs.tag-glob }}
+        IN_TAG: ${{ inputs.tag }}
+        IN_PATHS: ${{ inputs.paths }}
+        IN_BACKFILL: ${{ inputs.backfill }}
+        IN_SKIP_PRE: ${{ inputs.skip-prerelease-base }}
+        IN_NO_AUTHORS: ${{ inputs.no-authors }}
+        IN_STRICT: ${{ inputs.strict }}
+      run: |
+        args=(--component "$IN_COMPONENT" --tag-glob "$IN_TAG_GLOB")
+        [ -n "$IN_TAG" ] && args+=(--tag "$IN_TAG")
+        [ -n "$IN_PATHS" ] && args+=(--paths "$IN_PATHS")
+        [ -n "$IN_BACKFILL" ] && args+=(--backfill "$IN_BACKFILL")
+        [ "$IN_SKIP_PRE" = "true" ] && args+=(--skip-prerelease-base)
+        [ "$IN_NO_AUTHORS" = "true" ] && args+=(--no-authors)
+        [ "$IN_STRICT" = "true" ] && args+=(--strict)
+        bash "$GITHUB_ACTION_PATH/shipped-push.sh" "${args[@]}"

@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shipped: git-tag release tracking for Jira</title><meta name="description" content="See exactly which Jira tickets shipped in each release, built from your git tags, across every component, with QA sign-off."><link rel="stylesheet" href="/style.css"></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<h1>Jira says what you planned to ship.<br>Git knows what you shipped.</h1>
+<p class="lead">Shipped reads your semver tags and commits, finds the tickets in each component version, flags drift between Jira and reality, and lets QA mark each ticket tested. One CI step, any git host, and your data never leaves Atlassian.</p>
+<a class="cta" href="https://marketplace.atlassian.com/">Get it on the Atlassian Marketplace</a><a class="cta secondary" href="/guide.html">Read the setup guide</a>
+<div class="grid">
+  <div class="card"><h3>Release scope from git</h3><p>Every ticket in api 1.5.0, web 3.2.1 and worker 0.9.0, found automatically from the commits between tags. No Fix Version guesswork.</p></div>
+  <div class="card"><h3>QA sign-off in one matrix</h3><p>Mark tickets Passed, Failed or Blocked across components, in bulk. Know exactly what's left before you release.</p></div>
+  <div class="card"><h3>Catch drift early</h3><p>Planned but not shipped, shipped but not planned, code with no ticket, reverts, and tickets that aren't Done, per release.</p></div>
+  <div class="card"><h3>Any git host, any CI</h3><p>GitHub, GitLab, Bitbucket, Azure DevOps, Jenkins or plain git. No tokens to store: your CI pushes a signed summary on each tag.</p></div>
+  <div class="card"><h3>Runs on Atlassian</h3><p>Built on Atlassian Forge with no external servers. Data stays in Atlassian's cloud, in your site's region.</p></div>
+  <div class="card"><h3>Searchable in Jira</h3><p>"Shipped in" on every issue, plus JQL: <code>shippedTest = "failed"</code>, <code>shippedIn = "api 1.5.0"</code>.</p></div>
+</div>
+<h2>How it works</h2>
+<ol>
+<li>Install Shipped from the Atlassian Marketplace and open <em>Apps → Shipped</em>.</li>
+<li>Copy one step into your CI. On every tag push it sends the commit messages since the previous tag.</li>
+<li>Group component versions into a release and let QA work through the matrix.</li>
+</ol>
+<h2>Pricing</h2>
+<p>Free for Jira sites with up to 10 users. Every site gets a 30-day free trial. See the Marketplace listing for current prices.</p>
+</main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>

@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shipped setup guide</title><meta name="description" content="How to connect your CI to Shipped for Jira, tag patterns, monorepos and troubleshooting."><link rel="stylesheet" href="/style.css"></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<h1>Setup guide</h1>
+<p class="lead">Most teams are done in about 10 minutes. You need Jira admin rights for steps 1-2.</p>
+<h2>1. Create a component</h2>
+<p>A component is one deployable thing whose releases you tag: a service, app or library. In Jira open <em>Apps → Shipped → Settings → Setup</em> and give it a name and a <strong>tag pattern</strong>, a git glob where <code>*</code> is the version:</p>
+<table><tr><th>Your tags look like</th><th>Tag pattern</th></tr>
+<tr><td><code>v1.2.3</code></td><td><code>v*</code></td></tr>
+<tr><td><code>1.2.3</code></td><td><code>[0-9]*</code></td></tr>
+<tr><td><code>api@1.2.3</code> (monorepo)</td><td><code>api@*</code></td></tr>
+<tr><td><code>api/v1.2.3</code> (monorepo)</td><td><code>api/v*</code></td></tr>
+<tr><td><code>build-123</code>, calver</td><td>custom regex, e.g. <code>^build-(?&lt;v&gt;\d+)$</code></td></tr></table>
+<p>Components are also created automatically the first time CI pushes a tag for a new name.</p>
+<h2>2. Generate the ingest secret</h2>
+<p>The wizard shows your site's <strong>ingest URL</strong> and generates a <strong>secret</strong> (shown once). Store them as CI secrets named <code>SHIPPED_URL</code> and <code>SHIPPED_SECRET</code>. Rotating keeps the old secret valid for 24 hours.</p>
+<h2>3. Add one CI step</h2>
+<p>The wizard generates a snippet for GitHub Actions, GitLab CI, Bitbucket Pipelines, Jenkins, Azure Pipelines or any shell. GitHub Actions example:</p>
+<pre><code>on:
+  push:
+    tags: ['v*']
+jobs:
+  shipped:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # full history: Shipped needs the previous tag
+      - uses: shippedapp/shipped-push@v1
+        with:
+          component: api
+          url: ${{ secrets.SHIPPED_URL }}
+          secret: ${{ secrets.SHIPPED_SECRET }}</code></pre>
+<p>Snippets pin the script by version and SHA-256. The script needs bash, git, curl, openssl and jq.</p>
+<h2>4. Import history (optional)</h2>
+<p>From a local clone: <code>bash shipped-push.sh --component api --tag-glob 'v*' --backfill 20</code> sends your last 20 tags.</p>
+<h2>Writing ticket keys</h2>
+<p>Shipped finds keys like <code>ABC-123</code> in commit subjects and bodies, merge commit messages (which usually carry the PR title and branch name) and squash-merge subjects. Keys are checked against real projects and issues on your site, so strings like <code>UTF-8</code> never count. Commits brought in by a merge whose message has a key count as tracked.</p>
+<h2>Monorepos</h2>
+<p>Use one component per deployable with its own tag prefix (<code>api@*</code>) and add <code>--paths "services/api"</code> so only commits touching that path count.</p>
+<h2>Drift and Fix Versions</h2>
+<p>Shipped never uses Fix Version to decide what shipped; it only compares. Set a <strong>Fix Version mapping</strong> per release or as a default: <code>{release}</code> if your Fix Version is named like the release, or <code>{component}-{version}</code> for one Fix Version per component version (e.g. <code>api-1.5.0</code>).</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<table>
+<tr><th>CI log says</th><th>Fix</th></tr>
+<tr><td>Signature rejected (401)</td><td>Wrong <code>SHIPPED_SECRET</code>, revoked, or rotated over 24 h ago. Generate a new one.</td></tr>
+<tr><td>Payload rejected (400)</td><td>See <em>Settings → Ingest log</em>; every rejection has a reason. Usually an outdated script.</td></tr>
+<tr><td>Timestamp rejected (409)</td><td>The CI runner's clock is more than 5 minutes off.</td></tr>
+<tr><td>No previous tag</td><td>Shallow clone: use <code>fetch-depth: 0</code> (GitHub) or <code>GIT_DEPTH: 0</code> (GitLab). The script also tries to unshallow.</td></tr>
+<tr><td>Tag ignored</td><td>The tag doesn't match the component's tag pattern. Fix the pattern in Components.</td></tr>
+</table>
+<p>The script never fails your release on a Shipped problem unless you pass <code>--strict</code>.</p>
+</main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>

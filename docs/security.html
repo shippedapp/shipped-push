@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shipped security and data</title><meta name="description" content="What data Shipped processes, where it is stored, and how it is protected."><link rel="stylesheet" href="/style.css"></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<h1>Security &amp; data</h1>
+<table>
+<tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Where does the app run?</td><td>Entirely on Atlassian Forge ("Runs on Atlassian"). There are no servers of ours and no outbound connections from the app.</td></tr>
+<tr><td>Where is data stored?</td><td>Forge SQL and Forge storage, hosted by Atlassian in your Jira site's data residency region.</td></tr>
+<tr><td>What does CI send?</td><td>Commit SHAs and parents, subjects, the first 2,000 characters of commit messages, author display names (optional, <code>--no-authors</code>), dates, tag names, repository and CI run URLs. Never source code, diffs or email addresses.</td></tr>
+<tr><td>How are pushes authenticated?</td><td>HMAC-SHA256 over timestamp + body with a per-site secret, constant-time comparison, 5-minute replay window. Secrets live in Forge's secret store and can be rotated or revoked by admins.</td></tr>
+<tr><td>Do you store GitHub/GitLab tokens?</td><td>No. Shipped never connects to your git host.</td></tr>
+<tr><td>Who can see issue details?</td><td>Issue summaries and statuses are loaded as the viewing user, so people only see issues they're allowed to browse.</td></tr>
+<tr><td>Retention</td><td>Raw uploads are deleted right after processing; the ingest log after 30 days. Releases, test states and the audit log are kept while the app is installed.</td></tr>
+<tr><td>Can the developer access our data?</td><td>No. Forge does not give app developers access to customer data.</td></tr>
+<tr><td>Audit trail</td><td>Every test-state change, release close/reopen, secret rotation and settings change is recorded with who and when.</td></tr>
+</table>
+<p>Report a vulnerability: <a href="mailto:security@shipped-app.dev">security@shipped-app.dev</a>.</p>
+</main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>
