@@ -23,7 +23,7 @@
 
 <h2>5. QA works the matrix</h2>
 <p>As QA tests, they mark tickets <strong>Passed</strong>, <strong>Failed</strong> or <strong>Blocked</strong>, from the matrix (in bulk if they like) or from the <em>Shipped</em> panel on the Jira issue. The progress bar and counters show what's left. Every change is audited with who, when and an optional note.</p>
-<div class="card"><h3>If QA is already a status in your Jira workflow</h3><p>Many teams move a ticket to Done only after QA (e.g. <em>In QA → Done</em>). Then "Done" already means "tested". In the matrix, turn on the <strong>Untested</strong> and <strong>Done in Jira</strong> filters, select all and mark them <strong>Passed</strong>. Do this once before release; it takes seconds.</p></div>
+<div class="card"><h3>If QA is already a status in your Jira workflow</h3><p>Many teams move a ticket to Done only after QA (e.g. <em>In QA → Done</em>), so "Done" already means "tested". Turn on <strong>Settings → Done counts as tested</strong>: in open releases, tickets that are Done in Jira and have no test state count as Passed automatically. Anything QA sets by hand (Failed, Blocked...) always wins, and closing the release keeps those passes in the history as "Done in Jira".</p></div>
 
 <h2>6. Clear the drift before you release</h2>
 <p>The <em>Drift</em> tab compares the plan with what shipped. Go through each list:</p>
