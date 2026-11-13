@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shipped setup guide</title><meta name="description" content="How to connect your CI to Shipped for Jira, tag patterns, monorepos and troubleshooting."><link rel="stylesheet" href="/style.css"></head><body>
-<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
 <h1>Setup guide</h1>
 <p class="lead">Most teams are done in about 10 minutes. You need Jira admin rights for steps 1-2.</p>
 <h2>1. Create a component</h2>
@@ -33,6 +33,7 @@ jobs:
 <p>Snippets pin the script by version and SHA-256. The script needs bash, git, curl, openssl and jq.</p>
 <h2>4. Import history (optional)</h2>
 <p>From a local clone: <code>bash shipped-push.sh --component api --tag-glob 'v*' --backfill 20</code> sends your last 20 tags.</p>
+<p>Next: the <a href="/process.html">recommended release process</a> (plan in Jira, ship from git, test in the matrix, clear the drift, close).</p>
 <h2>Writing ticket keys</h2>
 <p>Shipped finds keys like <code>ABC-123</code> in commit subjects and bodies, merge commit messages (which usually carry the PR title and branch name) and squash-merge subjects. Keys are checked against real projects and issues on your site, so strings like <code>UTF-8</code> never count. Commits brought in by a merge whose message has a key count as tracked.</p>
 <h2>Monorepos</h2>

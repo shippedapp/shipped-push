@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recommended release process with Shipped</title><meta name="description" content="A simple plan, ship, test, release workflow for Jira teams that tag releases in git: Fix Versions for the plan, git tags for the truth, and a QA sign-off matrix in between."><link rel="stylesheet" href="/style.css"></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<h1>Recommended release process</h1>
+<p class="lead">Shipped works with whatever process you have, but it's most useful when the plan lives in Jira and the truth comes from git. Here's the workflow we recommend. It takes no extra meetings: most steps are things you already do, plus a few clicks.</p>
+
+<p>The idea in one line: <strong>Fix Version says what you planned; git tags say what you shipped; Shipped shows the difference and tracks QA in between.</strong></p>
+
+<h2>1. Plan the release in Jira</h2>
+<p>Before the release, decide its scope and set the <strong>Fix Version</strong> on every ticket you intend to ship. Use one Jira version per release (e.g. <code>2026.11</code>), or one per component version if each service releases on its own (e.g. <code>api-1.5.0</code>).</p>
+<p>While planning, note which tickets need QA. Our suggestion: anything a user can see or that touches money, auth or data needs testing; dependency bumps, refactors behind tests, and internal tooling usually don't. You'll mark the second group <em>Not needed</em> in step 4.</p>
+
+<h2>2. Build and tag as usual</h2>
+<p>Developers put the ticket key in the branch name, PR title or commit message (any one is enough). When a component is ready, CI tags it (<code>v1.5.0</code>, <code>web@3.2.1</code>) and the <a href="/guide.html">Shipped CI step</a> sends the commits since the previous tag. Shipped works out which tickets are actually in each version.</p>
+
+<h2>3. Create the release in Shipped</h2>
+<p>In <em>Apps → Shipped → Releases → New release</em>, name it like your Fix Version, click <strong>Auto-fill</strong> to pick the latest version of each component that isn't in a release yet, and set the Fix Version mapping (<code>{release}</code> or <code>{component}-{version}</code>). You now have one list of every ticket in the release, across all components.</p>
+
+<h2>4. Triage what needs testing</h2>
+<p>Open the release matrix. Select the tickets that don't need QA (filter by issue type or search, then <em>Select all</em>) and mark them <strong>Not needed</strong>. Everything left <strong>Untested</strong> is QA's queue.</p>
+<p>QA can also work from Jira directly. Shipped writes searchable fields to every shipped ticket, so a saved filter or board quick filter like this shows the queue:</p>
+<pre><code>shippedRelease = "2026.11" AND (shippedTest IS EMPTY OR shippedTest = "untested")</code></pre>
+
+<h2>5. QA works the matrix</h2>
+<p>As QA tests, they mark tickets <strong>Passed</strong>, <strong>Failed</strong> or <strong>Blocked</strong>, from the matrix (in bulk if they like) or from the <em>Shipped</em> panel on the Jira issue. The progress bar and counters show what's left. Every change is audited with who, when and an optional note.</p>
+<div class="card"><h3>If QA is already a status in your Jira workflow</h3><p>Many teams move a ticket to Done only after QA (e.g. <em>In QA → Done</em>). Then "Done" already means "tested". In the matrix, turn on the <strong>Untested</strong> and <strong>Done in Jira</strong> filters, select all and mark them <strong>Passed</strong>. Do this once before release; it takes seconds.</p></div>
+
+<h2>6. Clear the drift before you release</h2>
+<p>The <em>Drift</em> tab compares the plan with what shipped. Go through each list:</p>
+<table>
+<tr><th>Drift</th><th>What it usually means</th><th>What to do</th></tr>
+<tr><td>Planned, not shipped</td><td>Work didn't make the tag, or the commits don't mention the key</td><td>Move the Fix Version to the next release, or ask the developer whether it shipped under another key</td></tr>
+<tr><td>Shipped, not planned</td><td>Scope crept in, or someone forgot the Fix Version</td><td>Add the Fix Version if it's meant to be there; otherwise make sure QA covers it</td></tr>
+<tr><td>Not Done</td><td>Code shipped but the ticket is still open</td><td>Transition it, or check whether part of the work is still pending</td></tr>
+<tr><td>Reverted</td><td>Every commit for the ticket was reverted, in this version or a later one</td><td>If it really is out, move its Fix Version. If it still ships (re-landed without the key, or only part was reverted), open the ticket and click <strong>It still ships…</strong> with a short note. That clears the flag for this release and is audited.</td></tr>
+<tr><td>Untracked commits</td><td>Commits with no ticket key</td><td>Glance at them on the version page; most are typo fixes. Anything significant deserves a ticket.</td></tr>
+</table>
+
+<h2>7. Close the release</h2>
+<p>When everything is Passed or Not needed, click <strong>Close release</strong>. Closing locks the test states and records who closed it. If you have to ship with open items (a hotfix, an accepted risk), Shipped asks for a reason and keeps it in the audit log. Then release the Fix Version in Jira as usual.</p>
+<p>Next release, Auto-fill picks up from the versions you haven't released yet, so nothing falls between releases.</p>
+
+<h2>Variations</h2>
+<ul>
+<li><strong>Continuous delivery:</strong> skip releases and use the component version pages; each tag shows its tickets and untracked commits.</li>
+<li><strong>One service, one team:</strong> a release with a single component version works fine; use <code>{component}-{version}</code> as the mapping if your Fix Versions follow the tag.</li>
+<li><strong>No dedicated QA:</strong> have the developer who reviewed the PR mark the ticket Passed; the matrix still gives you a release checklist.</li>
+</ul>
+</main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>
