@@ -12,7 +12,7 @@
 <li><strong>Data you create in the app:</strong> releases, test states, notes, settings, and an audit log with the Atlassian account ID of the person making each change.</li>
 </ul>
 <h2>Storage and retention</h2>
-<p>Forge SQL and Forge storage, hosted by Atlassian. Raw uploads are deleted right after processing; the ingest log after 30 days. Release, test and audit data are kept while the app is installed. After uninstallation, Atlassian deletes app data according to its Forge data lifecycle.</p>
+<p>Forge SQL and Forge storage, hosted by Atlassian. Raw uploads are deleted right after processing; the ingest log after 30 days. Release, test and audit data are kept while the app is installed. Shipped stores Atlassian account IDs, never names or email addresses (those are looked up live). It reports the stored IDs to Atlassian weekly, as Atlassian requires, and when an account is closed it replaces that ID with an anonymous placeholder. After uninstallation, Atlassian deletes app data according to its Forge data lifecycle.</p>
 <h2>Access</h2>
 <p>Users of your Jira site, subject to Jira permissions. Issue details are only shown to users who can browse the issue. We, the developers, have no access to your data.</p>
 <h2>Sub-processors</h2>
