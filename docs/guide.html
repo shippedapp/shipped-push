@@ -31,6 +31,7 @@ jobs:
           url: ${{ secrets.SHIPPED_URL }}
           secret: ${{ secrets.SHIPPED_SECRET }}</code></pre>
 <p>Snippets pin the script by version and SHA-256. The script needs bash, git, curl, openssl and jq.</p>
+<p>On GitHub: save the file as <code>.github/workflows/shipped.yml</code> at the top level of the repository (not inside another folder), on the branch you tag. Add <code>SHIPPED_URL</code> and <code>SHIPPED_SECRET</code> under <em>Settings → Secrets and variables → Actions</em>. The step runs when a tag is pushed; a commit alone does not start it. To tag without a terminal, open <em>Releases → Draft a new release → Choose a tag</em>, type the tag (for example <code>v1.0.0</code>), pick <em>Create new tag on publish</em> and publish.</p>
 <h2>4. Import history (optional)</h2>
 <p>From a local clone: <code>bash shipped-push.sh --component api --tag-glob 'v*' --backfill 20</code> sends your last 20 tags.</p>
 <p>Next: the <a href="/process.html">recommended release process</a> (plan in Jira, ship from git, test in the matrix, clear the drift, close).</p>
@@ -43,6 +44,7 @@ jobs:
 <h2 id="troubleshooting">Troubleshooting</h2>
 <table>
 <tr><th>CI log says</th><th>Fix</th></tr>
+<tr><td>Nothing: no run in CI, and the Ingest log is empty</td><td>The step never started. Check that the workflow file is in the right place (GitHub: <code>.github/workflows/</code> at the top level of the repository) and that you pushed a tag matching the pattern. On GitHub the run appears under <em>Actions</em>.</td></tr>
 <tr><td>Signature rejected (401)</td><td>Wrong <code>SHIPPED_SECRET</code>, revoked, or rotated over 24 h ago. Generate a new one.</td></tr>
 <tr><td>Payload rejected (400)</td><td>See <em>Settings → Ingest log</em>; every rejection has a reason. Usually an outdated script.</td></tr>
 <tr><td>Timestamp rejected (409)</td><td>The CI runner's clock is more than 5 minutes off.</td></tr>
