@@ -1,0 +1,213 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>List the Jira tickets in a git log: free tool, runs in your browser</title><meta name="description" content="Paste the output of git log between two tags and get the Jira issue keys, a ready JQL query and a Markdown list. Runs in your browser, nothing is uploaded.">
+<link rel="canonical" href="https://shipped-app.dev/jira-keys-from-git-log.html">
+<meta property="og:type" content="website"><meta property="og:title" content="List the Jira tickets in a git log"><meta property="og:description" content="Paste a git log, get the Jira keys, a JQL query and a Markdown list. Runs in your browser, nothing is uploaded."><meta property="og:url" content="https://shipped-app.dev/jira-keys-from-git-log.html">
+<link rel="stylesheet" href="/style.css">
+<style>
+.tool { border:1px solid var(--border); border-radius:8px; padding:18px; background:var(--soft); margin:24px 0; }
+.tool label { font-weight:600; }
+.tool textarea, .tool input[type=text] { width:100%; padding:10px; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--fg); font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
+.tool textarea { min-height:190px; resize:vertical; margin-top:6px; }
+.tool input[type=text] { max-width:340px; }
+.tool button { font:inherit; font-size:14px; padding:5px 12px; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--fg); cursor:pointer; }
+.tool button:hover { border-color:var(--link); }
+.row { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin:12px 0 0; }
+.row .grow { flex:1 1 260px; }
+.row label.plain, .chips label { font-weight:400; }
+.muted { color:var(--muted); font-size:14px; }
+.stats { font-weight:600; margin:22px 0 4px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px 14px; margin:6px 0 0; font-size:14px; }
+.chips .standard { color:var(--muted); }
+.out h3 { display:flex; justify-content:space-between; align-items:center; margin:18px 0 6px; font-size:16px; }
+.out h3 a { font-weight:400; font-size:14px; margin-right:10px; }
+.out pre { margin:0; max-height:240px; white-space:pre-wrap; word-break:break-word; background:var(--bg); }
+.tool details { margin-top:18px; }
+.tool details ul { margin:8px 0 0; padding-left:20px; font-size:14px; }
+[hidden] { display:none !important; }
+</style></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<h1>Jira tickets in a git log</h1>
+<p class="lead">Paste the commits between two tags and get the Jira issue keys, a ready JQL query and a Markdown list. It runs in your browser: nothing you paste leaves this page.</p>
+
+<div class="tool">
+<label for="log">Output of <code>git log --oneline v1.4.2..v1.5.0</code></label>
+<textarea id="log" spellcheck="false" autocomplete="off" placeholder="3f2a1b9 ABC-142 Add CSV export
+9c8d7e6 Merge pull request #41 from acme/WEB-37-login-redirect
+1a2b3c4 WEB-37: fix login redirect
+..."></textarea>
+<div class="row">
+  <button type="button" id="example">Try an example</button>
+  <button type="button" id="clear">Clear</button>
+  <span class="muted">Plain <code>git log</code>, <code>--graph</code> output, or any list of commit or pull request titles works too.</span>
+</div>
+<div class="row">
+  <div class="grow"><label for="site">Jira address <span class="muted">(optional, for links)</span></label><br><input type="text" id="site" placeholder="yourteam.atlassian.net" autocomplete="off" spellcheck="false"></div>
+  <label class="plain"><input type="checkbox" id="lower"> Also match lower-case keys (<code>abc-123</code>)</label>
+</div>
+
+<p id="needs-js" class="muted">This tool needs JavaScript and a current browser.</p>
+
+<div id="results" hidden>
+  <p class="stats" id="stats"></p>
+  <div id="projects-box" hidden>
+    <span class="muted">Projects found. Untick any that are not Jira projects.</span>
+    <div class="chips" id="projects"></div>
+  </div>
+  <div class="out" id="outputs" hidden>
+    <h3>Keys <button type="button" data-copy="keys">Copy</button></h3>
+    <pre><code id="keys"></code></pre>
+    <h3>JQL <span><a id="open" href="#" target="_blank" rel="noopener noreferrer" hidden>Open in Jira</a> <button type="button" data-copy="jql">Copy</button></span></h3>
+    <pre><code id="jql"></code></pre>
+    <h3>Markdown <button type="button" data-copy="markdown">Copy</button></h3>
+    <pre><code id="markdown"></code></pre>
+  </div>
+  <details id="unlinked-box" hidden><summary id="unlinked-title"></summary><ul id="unlinked"></ul></details>
+</div>
+</div>
+
+<h2>Getting the right range</h2>
+<p>For one release you want the commits that are in the new tag and not in the one before it:</p>
+<pre><code># which tag came before v1.5.0 in history
+git describe --tags --abbrev=0 v1.5.0^
+
+git log --oneline v1.4.2..v1.5.0</code></pre>
+<p>If a hotfix was released on its own and merged back later, that range lists its commits a second time. This form leaves out everything that is already in <em>any</em> earlier tag:</p>
+<pre><code>git log --oneline v1.5.0 --not $(git tag --merged v1.5.0 --list 'v*' | grep -vx 'v1.5.0')</code></pre>
+<p>In a monorepo with a tag per component, use that component's tags and add its paths: <code>git log --oneline api@1.2.0..api@1.3.0 -- services/api</code>.</p>
+
+<h2>On every tag, without pasting</h2>
+<p><a href="https://github.com/shippedapp/release-scope">release-scope</a> is the same logic as a GitHub Action and a plain script for any CI. On a tag push it works out the range, writes the tickets to the job summary and step outputs, and can add them to the GitHub Release. It needs no Jira credentials.</p>
+<pre><code>- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- uses: shippedapp/release-scope@v1
+  with:
+    jira-base-url: https://yourteam.atlassian.net</code></pre>
+
+<h2>What counts as a key</h2>
+<p>Anything shaped like <code>ABC-123</code>: a project key of two or more characters that starts with a letter, a hyphen, and a number with no leading zero. It can be anywhere in the line, so a branch name in a merge commit (<code>feature/ABC-123-export</code>) counts. Keys are listed once, sorted by project and number.</p>
+<p>This page cannot ask your Jira which projects exist, so words such as <code>UTF-8</code>, <code>SHA-256</code>, <code>ISO-8601</code> and <code>CVE-2026-1234</code> are unticked to begin with. Tick them if one really is your project. It matters because Jira's <code>key in (...)</code> reports an error when a key in the list does not exist.</p>
+
+<p class="muted" style="margin-top:40px">Want this inside Jira, with QA sign-off and drift reports? That is what <a href="/">Shipped</a> does, from the same tags.</p>
+</main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer>
+<script type="module">
+import { analyse, parseLog, toJql, toMarkdown, normaliseJiraBase, searchUrl } from '/scope-core.js';
+
+const $ = (id) => document.getElementById(id);
+const EXAMPLE = `3f2a1b9 (HEAD -> main, tag: v1.5.0) ABC-142 Export: quote fields that contain commas
+8d41c07 ABC-142 Add CSV export to the invoices page
+9c8d7e6 Merge pull request #41 from acme/WEB-37-login-redirect
+1a2b3c4 WEB-37: fix login redirect after password reset
+77e0a52 Bump lodash from 4.17.20 to 4.17.21
+5b9f3d1 [ABC-150] Round totals half-up, as the finance team expects
+c04d9aa Revert "ABC-139 New rate limiter"
+e6a12f8 ABC-139 New rate limiter
+0d3b7c5 API-12 Accept UTF-8 file names in uploads
+4f8e2b6 Fix typo in README`;
+
+const chosen = new Map(); // project -> ticked by hand
+const text = { keys: '', jql: '', markdown: '' };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function render() {
+  const commits = parseLog($('log').value);
+  const results = $('results');
+  if (!commits.length) {
+    results.hidden = true;
+    return;
+  }
+  const caseInsensitive = $('lower').checked;
+  const all = analyse(commits, { ignoreProjects: [], caseInsensitive });
+  const ignore = all.projects.filter((p) => !(chosen.has(p.project) ? chosen.get(p.project) : !p.standard)).map((p) => p.project);
+  const result = analyse(commits, { ignoreProjects: ignore, caseInsensitive });
+  const base = normaliseJiraBase($('site').value);
+
+  results.hidden = false;
+  $('stats').textContent = `${plural(result.commitCount, "commit", "commits")} read · ${plural(result.keys.length, 'Jira ticket', 'Jira tickets')} · ${plural(result.unlinked.length, 'commit', 'commits')} with no ticket`;
+
+  const box = $('projects');
+  box.replaceChildren();
+  for (const p of result.projects) {
+    const label = document.createElement('label');
+    if (p.standard) label.className = 'standard';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = p.included;
+    input.addEventListener('change', () => {
+      chosen.set(p.project, input.checked);
+      render();
+    });
+    label.append(input, ` ${p.project} (${p.count})${p.standard ? ', usually not a project' : ''}`);
+    box.append(label);
+  }
+  $('projects-box').hidden = result.projects.length === 0;
+
+  text.keys = result.keys.join(', ');
+  text.jql = toJql(result.keys);
+  text.markdown = toMarkdown(result, { jiraBaseUrl: base });
+  for (const name of ['keys', 'jql', 'markdown']) $(name).textContent = text[name];
+  $('outputs').hidden = result.keys.length === 0;
+  const open = $('open');
+  open.hidden = !(base && result.keys.length);
+  if (!open.hidden) open.href = searchUrl(base, result.keys);
+
+  const list = $('unlinked');
+  list.replaceChildren();
+  for (const c of result.unlinked.slice(0, 200)) {
+    const li = document.createElement('li');
+    if (c.sha) {
+      const code = document.createElement('code');
+      code.textContent = c.sha.slice(0, 7);
+      li.append(code, ' ');
+    }
+    li.append(c.subject);
+    list.append(li);
+  }
+  if (result.unlinked.length > 200) {
+    const li = document.createElement('li');
+    li.textContent = `and ${result.unlinked.length - 200} more`;
+    list.append(li);
+  }
+  $('unlinked-title').textContent = `${plural(result.unlinked.length, 'commit', 'commits')} with no ticket`;
+  $('unlinked-box').hidden = result.unlinked.length === 0;
+}
+
+let timer;
+const soon = () => {
+  clearTimeout(timer);
+  timer = setTimeout(render, 120);
+};
+$('log').addEventListener('input', soon);
+$('site').addEventListener('input', soon);
+$('lower').addEventListener('change', render);
+$('example').addEventListener('click', () => {
+  $('log').value = EXAMPLE;
+  render();
+});
+$('clear').addEventListener('click', () => {
+  $('log').value = '';
+  chosen.clear();
+  render();
+  $('log').focus();
+});
+for (const button of document.querySelectorAll('button[data-copy]')) {
+  button.addEventListener('click', async () => {
+    const value = text[button.dataset.copy];
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = value;
+      document.body.append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    button.textContent = 'Copied';
+    setTimeout(() => (button.textContent = 'Copy'), 1500);
+  });
+}
+$('needs-js').hidden = true;
+render();
+</script>
+</body></html>
