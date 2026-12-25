@@ -40,7 +40,7 @@ ABC-150
 WEB-37
 JQL: key in (ABC-142, ABC-150, WEB-37)</code></pre>
 <p><code>git describe --tags --abbrev=0 "$tag^"</code> answers "which tag is nearest in the history before this one". That is the right question. The newest tag by date or by version number is the wrong one as soon as you tag a hotfix on an older release.</p>
-<p>Paste the JQL line into Jira's issue search (switch the search to JQL) to open the tickets, bulk-edit their Fix Version, or save them as a filter.</p>
+<p>Paste the JQL line into Jira's issue search (switch the search to JQL) to open the tickets, bulk-edit their Fix Version, or save them as a filter. To have CI write the Fix Version instead, see <a href="/set-jira-fix-version-from-git-tag.html">set the Jira Fix Version from a git tag</a>.</p>
 
 <h2>GitHub Actions</h2>
 <p>This workflow runs on every tag, writes the JQL to the job summary and exposes the keys as a step output.</p>

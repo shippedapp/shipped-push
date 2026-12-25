@@ -1,0 +1,183 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set the Jira Fix Version from a git tag: script, GitHub Actions, GitLab CI</title><meta name="description" content="A script that reads the Jira keys in a git tag, creates the version in each project and adds it to every ticket&#x27;s Fix Version, with CI steps and the cases where it goes wrong.">
+<link rel="canonical" href="https://shipped-app.dev/set-jira-fix-version-from-git-tag.html">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Shipped"><meta property="og:title" content="Set the Jira Fix Version from a git tag"><meta property="og:description" content="A script that reads the Jira keys in a git tag, creates the version in each project and adds it to every ticket&#x27;s Fix Version, with CI steps and the cases where it goes wrong."><meta property="og:url" content="https://shipped-app.dev/set-jira-fix-version-from-git-tag.html"><meta property="og:image" content="https://shipped-app.dev/assets/loop-poster.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/style.css"></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/jira-keys-from-git-log.html">Free tool</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<h1>Set the Jira Fix Version from a git tag</h1>
+<p class="lead">Somebody has to put the Fix Version on every ticket in a release, and it tends to happen late or not at all. The tag already knows the tickets: their keys are in its commits. Here is a script that writes them to Jira on every tag, with the steps for GitHub Actions and GitLab CI.</p>
+<p>Want to see the list before anything writes to Jira? <a href="/jira-tickets-between-git-tags.html">List the tickets between two tags</a> first, or <a href="/jira-keys-from-git-log.html">paste a git log into the free tool</a>.</p>
+
+<h2>What the script does</h2>
+<ol>
+<li>Reads the Jira keys from the commits between the tag and the tag before it.</li>
+<li>In every project those keys belong to, creates a version named after the tag (<code>v1.5.0</code> becomes <code>1.5.0</code>), unless it is already there.</li>
+<li>Adds that version to the Fix versions of each ticket. It adds: a Fix Version the ticket already has stays.</li>
+<li>With <code>RELEASE=1</code>, marks the version as released, dated today.</li>
+</ol>
+
+<h2>The script</h2>
+<p>Save this as <code>scripts/jira-fix-version.sh</code>. It needs git, curl and jq, and runs in <code>sh</code> and <code>bash</code>. It uses <a href="https://developer.atlassian.com/cloud/jira/platform/rest/v3/intro/">Jira Cloud's REST API</a>: get project, create version, edit issue and update version.</p>
+<pre id="code-script"><code>#!/bin/sh
+# Usage: jira-fix-version.sh [TAG]    (default: the tag at HEAD)
+# Needs git, curl and jq, and JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN.
+# Optional: JIRA_PROJECTS='ABC|WEB'  JIRA_VERSION='2026.12'  RELEASE=1
+set -eu
+: "${JIRA_BASE_URL:?}" "${JIRA_EMAIL:?}" "${JIRA_API_TOKEN:?}"
+tag="${1:-$(git describe --tags --exact-match)}"
+version="${JIRA_VERSION:-${tag#v}}"
+prev="$(git describe --tags --abbrev=0 "$tag^" 2&gt;/dev/null || true)"
+keys="$(git log --format='%s%n%b' "${prev:+$prev..}$tag" \
+  | grep -owE "(${JIRA_PROJECTS:-[A-Z][A-Z0-9_]+})-[1-9][0-9]*" \
+  | sort -u -t- -k1,1 -k2,2n || true)"
+[ -n "$keys" ] || { echo "No Jira keys in ${prev:+$prev..}$tag."; exit 0; }
+
+body="$(mktemp)"; trap 'rm -f "$body"' EXIT
+# jira METHOD PATH [JSON]: prints the HTTP status, leaves Jira's answer in $body
+jira() {
+  curl -sS -o "$body" -w '%{http_code}' -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -X "$1" \
+    -H 'Content-Type: application/json' ${3:+-d "$3"} "$JIRA_BASE_URL/rest/api/3$2"
+}
+die() { echo "$1 Jira said: $(cat "$body")" &gt;&amp;2; exit 1; }
+
+[ "$(jira GET /myself)" = 200 ] || die "Login failed."
+edit="$(jq -cn --arg v "$version" '{update: {fixVersions: [{add: {name: $v}}]}}')"
+failed=0; projects=""; updated=""
+
+for project in $(echo "$keys" | sed 's/-[0-9]*$//' | sort -u); do
+  case "$(jira GET "/project/$project")" in
+    200) ;;
+    404) echo "$project: not a project this account can see, skipped"; continue ;;
+    *) die "$project: could not read the project." ;;
+  esac
+  found="$(jq -r --arg v "$version" '.versions[] | select(.name == $v) | "\(.id) \(.released)"' "$body")"
+  id="${found% *}"
+  if [ -z "$id" ]; then
+    new="$(jq -c --arg v "$version" '{name: $v, projectId: (.id | tonumber)}' "$body")"
+    [ "$(jira POST /version "$new")" = 201 ] || die "$project: could not create version $version."
+    id="$(jq -r .id "$body")"
+    echo "$project: created version $version"
+  fi
+  projects="$projects${projects:+, }$project"
+
+  for key in $(echo "$keys" | grep "^$project-"); do
+    case "$(jira PUT "/issue/$key" "$edit")" in
+      204) echo "$key: Fix Version $version"; updated="$updated${updated:+, }$key" ;;
+      404) echo "$key: no such issue, skipped" ;;
+      *) echo "$key: NOT updated. Jira said: $(cat "$body")"; failed=1 ;;
+    esac
+  done
+
+  if [ "${RELEASE:-}" = 1 ] &amp;&amp; [ "$failed" = 0 ] &amp;&amp; [ "${found#* }" != true ]; then
+    today="$(date -u +%Y-%m-%d)"
+    [ "$(jira PUT "/version/$id" "{\"released\": true, \"releaseDate\": \"$today\"}")" = 200 ] \
+      || die "$project: could not release version $version."
+    echo "$project: version $version released, dated $today"
+  fi
+done
+
+[ -z "$updated" ] || echo "Has the Fix Version but is not in $tag:
+  project in ($projects) AND fixVersion = \"$version\" AND key not in ($updated)"
+exit "$failed"</code></pre>
+<pre id="code-output"><code>$ RELEASE=1 sh jira-fix-version.sh v1.5.0
+ABC: created version 1.5.0
+ABC-142: Fix Version 1.5.0
+ABC-150: Fix Version 1.5.0
+ABC: version 1.5.0 released, dated 2026-12-18
+WEB-37: Fix Version 1.5.0
+WEB: version 1.5.0 released, dated 2026-12-18
+Has the Fix Version but is not in v1.5.0:
+  project in (ABC, WEB) AND fixVersion = "1.5.0" AND key not in (ABC-142, ABC-150, WEB-37)</code></pre>
+<table>
+<tr><th>Variable</th><th>Value</th></tr>
+<tr><td><code>JIRA_BASE_URL</code></td><td>Your site, <code>https://yourteam.atlassian.net</code></td></tr>
+<tr><td><code>JIRA_EMAIL</code>, <code>JIRA_API_TOKEN</code></td><td>An Atlassian account and <a href="https://id.atlassian.com/manage-profile/security/api-tokens">an API token</a> made by it</td></tr>
+<tr><td><code>JIRA_PROJECTS</code></td><td>Optional, recommended: only keys of these projects count, for example <code>ABC|WEB</code></td></tr>
+<tr><td><code>JIRA_VERSION</code></td><td>Optional: the version name, when it is not the tag</td></tr>
+<tr><td><code>RELEASE</code></td><td>Optional: <code>1</code> marks the version as released</td></tr>
+</table>
+<p>Running it twice does no harm. A version that exists is used as it is, a ticket that has the Fix Version keeps it, and a version that is already released keeps its date.</p>
+<p>The last two lines are a JQL query for the opposite case: tickets that carry this Fix Version and are not in the tag. More on those <a href="#plan">below</a>.</p>
+
+<h2>GitHub Actions</h2>
+<pre id="code-github"><code>name: Jira Fix Version
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  fix-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # all history and tags; the default is a single commit
+      - name: Set the Fix Version in Jira
+        env:
+          JIRA_BASE_URL: https://yourteam.atlassian.net
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_PROJECTS: ABC|WEB
+          RELEASE: 1
+        run: sh scripts/jira-fix-version.sh "$GITHUB_REF_NAME"</code></pre>
+<p>Add <code>JIRA_EMAIL</code> and <code>JIRA_API_TOKEN</code> under <em>Settings → Secrets and variables → Actions</em>. The <code>ubuntu-latest</code> runner already has curl and jq.</p>
+
+<h2>GitLab CI</h2>
+<pre id="code-gitlab"><code>jira-fix-version:
+  stage: deploy
+  image: alpine:3
+  rules:
+    - if: $CI_COMMIT_TAG
+  variables:
+    GIT_DEPTH: 0   # full history; the default clone is shallow
+    JIRA_BASE_URL: https://yourteam.atlassian.net
+    JIRA_PROJECTS: ABC|WEB
+    RELEASE: "1"
+  before_script:
+    - apk add --no-cache git curl jq
+  script:
+    - sh scripts/jira-fix-version.sh "$CI_COMMIT_TAG"</code></pre>
+<p>Add <code>JIRA_EMAIL</code> and <code>JIRA_API_TOKEN</code> as masked variables under <em>Settings → CI/CD → Variables</em>. A variable marked as protected only reaches pipelines for protected tags.</p>
+
+<h2>What the Jira account needs</h2>
+<ul>
+<li><strong>Browse projects</strong> and <strong>Edit issues</strong>, to change a ticket.</li>
+<li><strong>Resolve issues</strong>. This is the permission that covers Fix Version: in Atlassian's words it lets people "<a href="https://support.atlassian.com/jira/kb/unable-to-see-fix-version-field-in-jira-issue/">set the Fix version field for issues</a>".</li>
+<li><strong>Administer projects</strong>, to create and release versions. That is what <a href="https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-project-versions/#api-rest-api-3-version-post">the API reference</a> asks for. Jira also has a narrower <a href="https://community.atlassian.com/forums/discussion/3102212/announcing-new-permission-for-version-management-releases-in-jira-cloud">Manage versions</a> permission since 2025.</li>
+</ul>
+<p>An API token acts as the person who made it, with everything that person may do in Jira, so do not use an administrator's. Create a separate account for CI and give it these permissions in the projects it writes to.</p>
+<p>A token also expires. Since December 2024 Atlassian <a href="https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/">limits API tokens to one year</a>, and the job then stops with "Login failed". Put the date in a calendar.</p>
+<p>A token with scopes, or a service account's token, is the safer kind. It does not work on your site's own address: Atlassian routes those through <code>api.atlassian.com</code>, with your site's cloud ID in the path. The script needs the scopes <code>read:jira-user</code>, <code>read:jira-work</code>, <code>write:jira-work</code> and <code>manage:jira-project</code>.</p>
+<pre id="code-scoped"><code>curl -s https://yourteam.atlassian.net/_edge/tenant_info
+# {"cloudId":"35273b54-3f06-40d2-880f-dd28cf8daafa"}
+export JIRA_BASE_URL=https://api.atlassian.com/ex/jira/35273b54-3f06-40d2-880f-dd28cf8daafa</code></pre>
+
+<h2>Where it goes wrong</h2>
+
+<h3>Words that look like keys</h3>
+<p><code>UTF-8</code> and <code>SHA-256</code> match the pattern. The script asks Jira for a project called UTF, gets "not found" and moves on. It is less harmless when the word is a real key: a commit that says "same cause as ABC-12" puts the Fix Version on ABC-12. <code>JIRA_PROJECTS</code> removes the first kind. Nothing removes the second, except writing such references differently.</p>
+
+<h3>A shallow clone</h3>
+<p>CI systems fetch one commit, or the last few, by default. Without the earlier tag the script takes every commit it can see as part of this release and stamps their tickets. Fetch everything: <code>fetch-depth: 0</code> on GitHub, <code>GIT_DEPTH: 0</code> on GitLab, <code>clone: depth: full</code> on Bitbucket.</p>
+
+<h3>Hotfixes, squash merges and reverts</h3>
+<p>The list of keys has the same weak spots as on <a href="/jira-tickets-between-git-tags.html">the page about listing them</a>: a hotfix that was released and merged back is counted twice, a squash merge loses the key in the branch name, and <code>Revert "ABC-142 Add CSV export"</code> still gives ABC-142 a Fix Version although its code is gone. That page has the fix for each.</p>
+
+<h3>Team-managed projects</h3>
+<p>The API does not care whether a team-managed project has its Releases feature turned on. We ran the script against two projects with the feature off: Jira created the versions, set the field, and JQL found the tickets. In the project itself there is no Releases page until somebody turns the feature on in the project's settings, so do that first, or the script's work stays out of sight.</p>
+
+<h3>Several repositories, one Jira project</h3>
+<p>The version is named after the tag, so two services that both tag <code>v1.5.0</code> write to the same version, 1.5.0. Give each its own name:</p>
+<pre id="code-named"><code>JIRA_VERSION="api-${GITHUB_REF_NAME#v}" sh scripts/jira-fix-version.sh "$GITHUB_REF_NAME"</code></pre>
+<p>A release that is made of several services, with tickets in several projects, is a different problem: see <a href="/jira-release-across-projects.html">one release across several Jira projects</a>.</p>
+
+<h3 id="plan">The plan is gone</h3>
+<p>In most teams Fix Version means "we plan to ship this in 1.5.0". Once CI writes to the field it also means "this was found in the tag", and the field cannot hold both. Tickets that were planned and did not make the tag still carry the version, and it is now marked as released. The query the script prints finds them, on the day. A month later nobody can tell which tickets were planned and which the script added, so the question "did we ship what we said we would?" has no answer any more.</p>
+
+<h2>Without a token in CI: Jira Automation</h2>
+<p>An Automation rule with the <a href="https://support.atlassian.com/cloud-automation/docs/configure-the-incoming-webhook-trigger-in-atlassian-automation/">Incoming webhook trigger</a> gives you a URL and a secret. CI sends the keys of the tag to it, and the rule's actions (<a href="https://support.atlassian.com/cloud-automation/docs/jira-automation-actions/">Create version, Edit work item, Release version</a>) do the writing. The secret can start that one rule and nothing else, which is better than a person's token in CI.</p>
+<p>The costs: the logic lives in two places, every run counts against your plan's automation allowance, and the webhook <a href="https://support.atlassian.com/automation/kb/check-if-the-incoming-webhook-trigger-in-an-automation-rule-is-correct/">answers 200 even when the secret is wrong</a>, so a failure shows in the rule's audit log and not in your pipeline.</p>
+
+<h2>Keeping the plan and the tag apart</h2>
+<p><a href="/">Shipped</a> is a Jira app that takes the other route. It leaves Fix Version alone, as the plan, and records what was in each tag next to it. Your CI sends the commits of a tag with a secret that can do nothing else: no API token and no Jira account in CI. Each issue then shows the versions it shipped in, a release can group versions from several repositories, QA signs off per ticket, and the Drift tab lists what was planned and did not ship, and what shipped without being planned. It is free for sites with up to 10 users. The <a href="/guide.html">setup guide</a> has the CI step, and <a href="/process.html">the recommended release process</a> shows where Fix Version fits.</p>
+</main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>

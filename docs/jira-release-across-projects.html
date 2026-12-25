@@ -1,0 +1,110 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One release across several Jira projects, without Premium</title><meta name="description" content="Jira versions belong to one project, and cross-project releases need Premium. How to run one release across projects on Standard: same-named versions, one filter and a script.">
+<link rel="canonical" href="https://shipped-app.dev/jira-release-across-projects.html">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Shipped"><meta property="og:title" content="One release across several Jira projects, without Premium"><meta property="og:description" content="Jira versions belong to one project, and cross-project releases need Premium. How to run one release across projects on Standard: same-named versions, one filter and a script."><meta property="og:url" content="https://shipped-app.dev/jira-release-across-projects.html"><meta property="og:image" content="https://shipped-app.dev/assets/loop-poster.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/style.css"></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/jira-keys-from-git-log.html">Free tool</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<h1>One release across several Jira projects, without Premium</h1>
+<p class="lead">A Jira version belongs to one project. On Standard and Free, a release that spans projects is a version with the same name in each of them, one filter that finds it by name, and something that keeps the copies in step. Here is that something as a script, and the point where the approach stops working.</p>
+
+<h2>What Jira gives you</h2>
+<ul>
+<li>"Currently, the versions in Jira Cloud are specific to each project", says <a href="https://support.atlassian.com/jira/kb/how-to-copy-a-version-from-a-project-to-another-project/">Atlassian's knowledge base</a>. Picking a version from another project is an open feature request (JRACLOUD-66760).</li>
+<li>A <a href="https://support.atlassian.com/jira-software-cloud/docs/what-are-releases-in-advanced-roadmaps/">cross-project release</a> exists in Plans, which is part of Jira Premium and Enterprise. It lines up one version per project inside the plan; every project still has its own version. (Jira's screens now say "space" for project. JQL still says <code>project</code>.)</li>
+<li>JQL searches Fix Version "<a href="https://support.atlassian.com/jira-software-cloud/docs/jql-fields/">by version name or version ID</a>", and a name matches the version of that name in every project. That one behaviour is what the rest of this page is built on.</li>
+</ul>
+
+<h2>1. The same version in every project</h2>
+<p>You can create it by hand on each project's Releases page. With more than a few projects, or a release every fortnight, a script is less error-prone. Save this as <code>jira-release.sh</code>. It needs curl and jq, and an Atlassian account with an <a href="https://id.atlassian.com/manage-profile/security/api-tokens">API token</a> in <code>JIRA_BASE_URL</code> (<code>https://yourteam.atlassian.net</code>), <code>JIRA_EMAIL</code> and <code>JIRA_API_TOKEN</code>.</p>
+<pre id="code-script"><code>#!/bin/sh
+# Usage: jira-release.sh create|status|release NAME PROJECT...
+# Needs curl and jq, and JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN.
+set -eu
+: "${JIRA_BASE_URL:?}" "${JIRA_EMAIL:?}" "${JIRA_API_TOKEN:?}"
+[ $# -ge 3 ] || { echo "Usage: $0 create|status|release NAME PROJECT..." &gt;&amp;2; exit 2; }
+action="$1"; name="$2"; shift 2
+
+body="$(mktemp)"; trap 'rm -f "$body"' EXIT
+# jira METHOD PATH [JSON]: prints the HTTP status, leaves Jira's answer in $body
+jira() {
+  curl -sS -o "$body" -w '%{http_code}' -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -X "$1" \
+    -H 'Content-Type: application/json' ${3:+-d "$3"} "$JIRA_BASE_URL/rest/api/3$2"
+}
+die() { echo "$1 Jira said: $(cat "$body")" &gt;&amp;2; exit 1; }
+# count JQL: prints how many issues match
+count() {
+  [ "$(jira POST /search/approximate-count "$(jq -cn --arg q "$1" '{jql: $q}')")" = 200 ] || die "Could not count."
+  jq -r .count "$body"
+}
+
+for project in "$@"; do
+  [ "$(jira GET "/project/$project")" = 200 ] || die "$project: cannot read the project."
+  found="$(jq -r --arg v "$name" \
+    '.versions[] | select(.name == $v) | "\(.id) \(if .released then "released \(.releaseDate // "(no date)")" else "unreleased" end)"' "$body")"
+  id="${found%% *}"; state="${found#* }"
+  case "$action" in
+    create)
+      if [ -n "$id" ]; then echo "$project: $name exists"; continue; fi
+      new="$(jq -c --arg v "$name" '{name: $v, projectId: (.id | tonumber)}' "$body")"
+      [ "$(jira POST /version "$new")" = 201 ] || die "$project: could not create $name."
+      echo "$project: created $name" ;;
+    status)
+      if [ -z "$id" ]; then echo "$project: NO VERSION $name"; continue; fi
+      open="$(count "fixVersion = $id AND statusCategory != Done")"
+      echo "$project: $name $state, $open of $(count "fixVersion = $id") open" ;;
+    release)
+      [ -n "$id" ] || { echo "$project: has no version $name." &gt;&amp;2; exit 1; }
+      case "$state" in released*) echo "$project: $name was already $state"; continue ;; esac
+      today="${RELEASE_DATE:-$(date -u +%Y-%m-%d)}"
+      [ "$(jira PUT "/version/$id" "{\"released\": true, \"releaseDate\": \"$today\"}")" = 200 ] \
+        || die "$project: could not release $name."
+      echo "$project: released $name, dated $today" ;;
+    *) echo "Unknown action: $action" &gt;&amp;2; exit 2 ;;
+  esac
+done</code></pre>
+<pre id="code-create"><code>$ sh jira-release.sh create 2026.12 APP WEB API
+APP: created 2026.12
+WEB: created 2026.12
+API: 2026.12 exists</code></pre>
+<p>Pick a name that nothing else uses. <code>2026.12</code> or <code>Mobile 4.2</code> is safe. <code>1.5.0</code> probably exists already in a project that has nothing to do with this release, and the filter below would find its tickets too.</p>
+<p>The account needs the Administer projects permission in each project (or Manage versions, which Jira added in 2025). In a team-managed project, turn on the Releases feature as well: the API creates a version without it, but the project has no Releases page to show it on.</p>
+
+<h2>2. One filter for the whole release</h2>
+<p>Everything in the release that is not done, in whichever project it lives:</p>
+<pre id="code-jql-open"><code>fixVersion = "2026.12" AND statusCategory != Done ORDER BY project, status</code></pre>
+<p>Name the projects when the version name might exist elsewhere:</p>
+<pre id="code-jql-all"><code>project in (APP, WEB, API) AND fixVersion = "2026.12"</code></pre>
+<p>Save the query as a filter and put it on a dashboard. The <em>Two Dimensional Filter Statistics</em> gadget with project against status is the closest thing to a release page that Standard offers.</p>
+
+<h2>3. Check that the copies are in step</h2>
+<pre id="code-status"><code>$ sh jira-release.sh status 2026.12 APP WEB API
+APP: 2026.12 unreleased, 3 of 14 open
+WEB: 2026.12 released 2026-12-18, 0 of 6 open
+API: NO VERSION 2026.12</code></pre>
+<p>This is the report Jira does not have: one line per project with the state of its copy and how many of its tickets are not done yet (counted the way the filter above counts them, by status category). In the example somebody released WEB on their own, and API's copy is gone, most likely renamed. Jira's search runs a few seconds behind an edit, so a count taken straight after a change can be out by one.</p>
+
+<h2>4. Release them together</h2>
+<pre id="code-release"><code>$ sh jira-release.sh release 2026.12 APP WEB API
+APP: released 2026.12, dated 2026-12-21
+WEB: 2026.12 was already released 2026-12-18
+API: released 2026.12, dated 2026-12-21</code></pre>
+<p>If the command stops half-way because a project has no such version, create it and run the command again. Versions that are released already are left as they are, with their date. <code>RELEASE_DATE=2026-12-18</code> sets a date other than today.</p>
+
+<h2>Or let Jira copy the versions</h2>
+<p>Atlassian's own <a href="https://support.atlassian.com/jira/kb/how-to-copy-a-version-from-a-project-to-another-project/">recipe</a> uses an Automation rule over several projects: the trigger is <em>Version created</em>, a condition checks that <code>{{version.project.key}}</code> is the project you create versions in, and the action <em>Create version</em> repeats it in the others. "If a version with the same name already exists, the version will not be created." A second rule on <em>Version released</em> can release the copies.</p>
+<p>That keeps creation and release in step, without a token, for the price of automation runs. It does not carry over a new name or a moved date: <a href="https://support.atlassian.com/cloud-automation/docs/jira-automation-actions/">Automation's actions</a> for versions are Create, Release and Unrelease.</p>
+
+<h2>Where it stops working</h2>
+<ul>
+<li><strong>The copies only share a name.</strong> Rename one, move its date or release it, and the others do not follow. The status command shows it. Nothing prevents it.</li>
+<li><strong>Jira's own release pages stay per project.</strong> Each copy has its own Releases page, its own progress bar and its own release notes. Three projects, three sets.</li>
+<li><strong>Fix Version is typed in by people.</strong> The filter shows what was planned for 2026.12. Whether a ticket's code is in what you deployed is a different question, and Jira cannot answer it.</li>
+<li><strong>A release across projects is usually a release across repositories.</strong> "2026.12" is really api 1.3.0, web 2.0.1 and worker 0.9.0, each with its own tag. A Jira version has no place for that.</li>
+</ul>
+<p>For the last two, CI can write the Fix Version from each repository's tag, under the release's name. That is <a href="/set-jira-fix-version-from-git-tag.html">the script on the Fix Version page</a>, run in every repository like this:</p>
+<pre id="code-train"><code>JIRA_VERSION=2026.12 sh scripts/jira-fix-version.sh "$GITHUB_REF_NAME"</code></pre>
+<p>It creates the version in whatever projects the tickets belong to, so step 1 takes care of itself. It works when CI knows the release name at the moment of tagging, which is the case for calendar releases and not for much else. And it has the cost described on that page: the field stops being the plan.</p>
+
+<h2>A release that is made of tags</h2>
+<p><a href="/">Shipped</a> is a Jira app built for this case, and it does not need Premium. A release in Shipped is a set of component versions (api 1.3.0, web 2.0.1), each one a git tag that your CI reported. Its ticket list comes from the commits, whichever projects the tickets are in, so there are no copies to keep in step. One matrix shows every ticket in the release with its QA state, the Drift tab compares the list with your Fix Versions, and <code>shippedRelease = "2026.12"</code> works in JQL across projects. It is free for sites with up to 10 users. Start with the <a href="/guide.html">setup guide</a>, or read <a href="/process.html">the recommended release process</a>.</p>
+</main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>
