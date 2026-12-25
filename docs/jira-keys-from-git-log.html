@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>List the Jira tickets in a git log: free tool, runs in your browser</title><meta name="description" content="Paste the output of git log between two tags and get the Jira issue keys, a ready JQL query and a Markdown list. Runs in your browser, nothing is uploaded.">
 <link rel="canonical" href="https://shipped-app.dev/jira-keys-from-git-log.html">
-<meta property="og:type" content="website"><meta property="og:title" content="List the Jira tickets in a git log"><meta property="og:description" content="Paste a git log, get the Jira keys, a JQL query and a Markdown list. Runs in your browser, nothing is uploaded."><meta property="og:url" content="https://shipped-app.dev/jira-keys-from-git-log.html">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Shipped"><meta property="og:title" content="List the Jira tickets in a git log: free tool, runs in your browser"><meta property="og:description" content="Paste the output of git log between two tags and get the Jira issue keys, a ready JQL query and a Markdown list. Runs in your browser, nothing is uploaded."><meta property="og:url" content="https://shipped-app.dev/jira-keys-from-git-log.html"><meta property="og:image" content="https://shipped-app.dev/assets/loop-poster.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/style.css">
 <style>
 .tool { border:1px solid var(--border); border-radius:8px; padding:18px; background:var(--soft); margin:24px 0; }
@@ -25,7 +25,7 @@
 .tool details ul { margin:8px 0 0; padding-left:20px; font-size:14px; }
 [hidden] { display:none !important; }
 </style></head><body>
-<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/jira-keys-from-git-log.html">Free tool</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
 <h1>Jira tickets in a git log</h1>
 <p class="lead">Paste the commits between two tags and get the Jira issue keys, a ready JQL query and a Markdown list. It runs in your browser: nothing you paste leaves this page.</p>
 
@@ -75,8 +75,10 @@ git log --oneline v1.4.2..v1.5.0</code></pre>
 <pre><code>git log --oneline v1.5.0 --not $(git tag --merged v1.5.0 --list 'v*' | grep -vx 'v1.5.0')</code></pre>
 <p>In a monorepo with a tag per component, use that component's tags and add its paths: <code>git log --oneline api@1.2.0..api@1.3.0 -- services/api</code>.</p>
 
+<p>The commands are explained, with a complete script and CI steps, in <a href="/jira-tickets-between-git-tags.html">List every Jira ticket between two git tags</a>.</p>
+
 <h2>On every tag, without pasting</h2>
-<p><a href="https://github.com/shippedapp/release-scope">release-scope</a> is the same logic as a GitHub Action and a plain script for any CI. On a tag push it works out the range, writes the tickets to the job summary and step outputs, and can add them to the GitHub Release. It needs no Jira credentials.</p>
+<p><a href="https://github.com/marketplace/actions/release-scope-jira-tickets-in-a-git-tag">release-scope</a> is the same logic as a GitHub Action and a plain script for any CI. On a tag push it works out the range, writes the tickets to the job summary and step outputs, and can add them to the GitHub Release. It needs no Jira credentials.</p>
 <pre><code>- uses: actions/checkout@v7
   with:
     fetch-depth: 0
@@ -86,7 +88,7 @@ git log --oneline v1.4.2..v1.5.0</code></pre>
 
 <h2>What counts as a key</h2>
 <p>Anything shaped like <code>ABC-123</code>: a project key of two or more characters that starts with a letter, a hyphen, and a number with no leading zero. It can be anywhere in the line, so a branch name in a merge commit (<code>feature/ABC-123-export</code>) counts. Keys are listed once, sorted by project and number.</p>
-<p>This page cannot ask your Jira which projects exist, so words such as <code>UTF-8</code>, <code>SHA-256</code>, <code>ISO-8601</code> and <code>CVE-2026-1234</code> are unticked to begin with. Tick them if one really is your project. It matters because Jira's <code>key in (...)</code> reports an error when a key in the list does not exist.</p>
+<p>This page cannot ask your Jira which projects exist, so words such as <code>UTF-8</code>, <code>SHA-256</code>, <code>ISO-8601</code> and <code>CVE-2026-1234</code> are unticked to begin with. Tick them if one really is your project. A wrong key shows up in Jira as a warning above the results, or as somebody else's ticket if a project with that key happens to exist.</p>
 
 <p class="muted" style="margin-top:40px">Want this inside Jira, with QA sign-off and drift reports? That is what <a href="/">Shipped</a> does, from the same tags.</p>
 </main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer>

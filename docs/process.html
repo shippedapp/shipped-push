@@ -1,6 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recommended release process with Shipped</title><meta name="description" content="A simple plan, ship, test, release workflow for Jira teams that tag releases in git: Fix Versions for the plan, git tags for the truth, and a QA sign-off matrix in between."><link rel="stylesheet" href="/style.css"></head><body>
-<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<title>Recommended release process with Shipped</title><meta name="description" content="A simple plan, ship, test, release workflow for Jira teams that tag releases in git: Fix Versions for the plan, git tags for the truth, and a QA sign-off matrix in between.">
+<link rel="canonical" href="https://shipped-app.dev/process.html">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Shipped"><meta property="og:title" content="Recommended release process with Shipped"><meta property="og:description" content="A simple plan, ship, test, release workflow for Jira teams that tag releases in git: Fix Versions for the plan, git tags for the truth, and a QA sign-off matrix in between."><meta property="og:url" content="https://shipped-app.dev/process.html"><meta property="og:image" content="https://shipped-app.dev/assets/loop-poster.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/style.css"></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/jira-keys-from-git-log.html">Free tool</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
 <h1>Recommended release process</h1>
 <p class="lead">Shipped works with whatever process you have, but it's most useful when the plan lives in Jira and the truth comes from git. Here's the workflow we recommend. It takes no extra meetings: most steps are things you already do, plus a few clicks.</p>
 
@@ -46,4 +49,5 @@
 <li><strong>One service, one team:</strong> a release with a single component version works fine; use <code>{component}-{version}</code> as the mapping if your Fix Versions follow the tag.</li>
 <li><strong>No dedicated QA:</strong> have the developer who reviewed the PR mark the ticket Passed; the matrix still gives you a release checklist.</li>
 </ul>
+<p>Related: the <a href="/guide.html">setup guide</a>, and <a href="/jira-tickets-between-git-tags.html">how to list the Jira tickets between two git tags</a> with a plain script if you want to see what a release contains before installing anything.</p>
 </main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>

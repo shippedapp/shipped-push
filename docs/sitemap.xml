@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://shipped-app.dev/</loc></url>
+  <url><loc>https://shipped-app.dev/guide.html</loc></url>
+  <url><loc>https://shipped-app.dev/process.html</loc></url>
+  <url><loc>https://shipped-app.dev/jira-keys-from-git-log.html</loc></url>
+  <url><loc>https://shipped-app.dev/jira-tickets-between-git-tags.html</loc></url>
+  <url><loc>https://shipped-app.dev/security.html</loc></url>
+  <url><loc>https://shipped-app.dev/support.html</loc></url>
+  <url><loc>https://shipped-app.dev/privacy.html</loc></url>
+  <url><loc>https://shipped-app.dev/terms.html</loc></url>
+</urlset>

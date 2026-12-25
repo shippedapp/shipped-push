@@ -1,6 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shipped: git-tag release tracking for Jira</title><meta name="description" content="See exactly which Jira tickets shipped in each release, built from your git tags, across every component, with QA sign-off."><link rel="stylesheet" href="/style.css"></head><body>
-<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<title>Shipped: git-tag release tracking for Jira</title><meta name="description" content="See exactly which Jira tickets shipped in each release, built from your git tags, across every component, with QA sign-off.">
+<link rel="canonical" href="https://shipped-app.dev/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Shipped"><meta property="og:title" content="Shipped: git-tag release tracking for Jira"><meta property="og:description" content="See exactly which Jira tickets shipped in each release, built from your git tags, across every component, with QA sign-off."><meta property="og:url" content="https://shipped-app.dev/"><meta property="og:image" content="https://shipped-app.dev/assets/loop-poster.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/style.css"></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/jira-keys-from-git-log.html">Free tool</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
 <h1>Jira says what you planned to ship.<br>Git knows what you shipped.</h1>
 <p class="lead">Shipped reads your semver tags and commits, finds the tickets in each component version, flags drift between Jira and reality, and lets QA mark each ticket tested. One CI step, any git host, and your data never leaves Atlassian.</p>
 <a class="cta" href="https://marketplace.atlassian.com/apps/3668205863">Get it on the Atlassian Marketplace</a><a class="cta secondary" href="/guide.html">Read the setup guide</a>
@@ -23,8 +26,12 @@
 <li>Copy one step into your CI. On every tag push it sends the commit messages since the previous tag.</li>
 <li>Group component versions into a release and let QA work through the matrix.</li>
 </ol>
-<h2>Free tool</h2>
-<p>Not ready to install anything? <a href="/jira-keys-from-git-log.html">Paste a git log</a> and get the Jira tickets in it, with a JQL query and a Markdown list. It runs in your browser. The same logic is available as a GitHub Action, <a href="https://github.com/shippedapp/release-scope">release-scope</a>.</p>
+<h2>Free tool and guides</h2>
+<ul>
+<li><a href="/jira-keys-from-git-log.html">Jira tickets in a git log</a>: paste a git log, get the keys, a JQL query and a Markdown list. Runs in your browser. Also a free GitHub Action, <a href="https://github.com/marketplace/actions/release-scope-jira-tickets-in-a-git-tag">release-scope</a>.</li>
+<li><a href="/jira-tickets-between-git-tags.html">List every Jira ticket between two git tags</a>: a script, and steps for GitHub Actions and GitLab CI.</li>
+<li><a href="/process.html">A release process for teams that tag in git</a>: plan, ship, test, release.</li>
+</ul>
 <h2>Pricing</h2>
 <p>Free for Jira sites with up to 10 users. Every site gets a 30-day free trial. See the <a href="https://marketplace.atlassian.com/apps/3668205863?tab=pricing">Marketplace listing</a> for current prices.</p>
 </main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>

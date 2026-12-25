@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>List the Jira tickets between two git tags: bash, GitHub Actions, GitLab CI</title><meta name="description" content="A short script that reads the Jira issue keys from the commits between two git tags and prints a JQL query, with ready steps for GitHub Actions and GitLab CI, and the cases where it goes wrong.">
+<link rel="canonical" href="https://shipped-app.dev/jira-tickets-between-git-tags.html">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Shipped"><meta property="og:title" content="List the Jira tickets between two git tags"><meta property="og:description" content="A short script that reads the Jira issue keys from the commits between two git tags and prints a JQL query, with ready steps for GitHub Actions and GitLab CI, and the cases where it goes wrong."><meta property="og:url" content="https://shipped-app.dev/jira-tickets-between-git-tags.html"><meta property="og:image" content="https://shipped-app.dev/assets/loop-poster.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/style.css"></head><body>
+<header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/jira-keys-from-git-log.html">Free tool</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
+<h1>List every Jira ticket between two git tags</h1>
+<p class="lead">A release is a git tag. The tickets in it are the Jira keys in the commit messages since the tag before. Here is a script that prints them with a JQL query, and the same thing as a step for GitHub Actions and GitLab CI.</p>
+<p>Only need the list once? <a href="/jira-keys-from-git-log.html">Paste your git log into the free tool</a>. It runs in your browser.</p>
+
+<h2>The short version</h2>
+<pre id="code-oneliner"><code>git log --format='%s%n%b' v1.4.2..v1.5.0 | grep -owE '[A-Z][A-Z0-9_]+-[1-9][0-9]*' | sort -u</code></pre>
+<ul>
+<li><code>--format='%s%n%b'</code> prints the subject and body of each commit and nothing else, so hashes and author names cannot be mistaken for keys.</li>
+<li><code>grep -o</code> prints only the match. <code>-w</code> accepts whole words only, so <code>xABC-5</code> and <code>ABC-012</code> are not picked up. The pattern is a project key (a capital letter, then capitals, digits or underscores), a hyphen and a number.</li>
+<li>A key in a branch name counts: the merge commit <code>Merge pull request #41 from acme/WEB-37-login</code> gives <code>WEB-37</code>.</li>
+</ul>
+
+<h2>A script that finds the earlier tag itself</h2>
+<p>Save this as <code>jira-keys.sh</code>. It runs in <code>sh</code> and <code>bash</code>, and is tested with GNU tools and on Alpine.</p>
+<pre id="code-script"><code>#!/bin/sh
+# Usage: jira-keys.sh [TAG]    (default: the tag at HEAD)
+set -eu
+tag="${1:-$(git describe --tags --exact-match)}"
+prev="$(git describe --tags --abbrev=0 "$tag^" 2&gt;/dev/null || true)"
+range="${prev:+$prev..}$tag"
+
+keys="$(git log --format='%s%n%b' "$range" \
+  | grep -owE '[A-Z][A-Z0-9_]+-[1-9][0-9]*' \
+  | sort -u -t- -k1,1 -k2,2n || true)"
+
+echo "Range: $range"
+[ -n "$keys" ] || { echo "No Jira keys found."; exit 0; }
+echo "$keys"
+echo "JQL: key in ($(echo "$keys" | paste -sd, - | sed 's/,/, /g'))"</code></pre>
+<pre id="code-output"><code>$ sh jira-keys.sh v1.5.0
+Range: v1.4.2..v1.5.0
+ABC-142
+ABC-150
+WEB-37
+JQL: key in (ABC-142, ABC-150, WEB-37)</code></pre>
+<p><code>git describe --tags --abbrev=0 "$tag^"</code> answers "which tag is nearest in the history before this one". That is the right question. The newest tag by date or by version number is the wrong one as soon as you tag a hotfix on an older release.</p>
+<p>Paste the JQL line into Jira's issue search (switch the search to JQL) to open the tickets, bulk-edit their Fix Version, or save them as a filter.</p>
+
+<h2>GitHub Actions</h2>
+<p>This workflow runs on every tag, writes the JQL to the job summary and exposes the keys as a step output.</p>
+<pre id="code-github"><code>name: Release tickets
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  tickets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # all history and tags; the default is a single commit
+      - name: Jira tickets in this tag
+        run: |
+          tag="$GITHUB_REF_NAME"
+          prev="$(git describe --tags --abbrev=0 "$tag^" 2&gt;/dev/null || true)"
+          keys="$(git log --format='%s%n%b' "${prev:+$prev..}$tag" \
+            | grep -owE '[A-Z][A-Z0-9_]+-[1-9][0-9]*' \
+            | sort -u -t- -k1,1 -k2,2n || true)"
+          csv="$(echo "$keys" | paste -sd, -)"
+          echo "keys=$csv" &gt;&gt; "$GITHUB_OUTPUT"
+          {
+            echo "### Jira tickets in $tag"
+            echo "Compared with ${prev:-nothing: this is the first tag}."
+            echo '```'
+            echo "key in ($(echo "$csv" | sed 's/,/, /g'))"
+            echo '```'
+          } &gt;&gt; "$GITHUB_STEP_SUMMARY"</code></pre>
+<p>If you would rather not maintain the shell, <a href="https://github.com/marketplace/actions/release-scope-jira-tickets-in-a-git-tag">release-scope</a> is a free Action that does the same and handles the cases further down. It needs no Jira credentials.</p>
+<pre id="code-action"><code>      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: shippedapp/release-scope@v1
+        with:
+          jira-base-url: https://yourteam.atlassian.net</code></pre>
+
+<h2>GitLab CI</h2>
+<pre id="code-gitlab"><code>release-tickets:
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_TAG
+  variables:
+    GIT_DEPTH: 0   # full history; the default clone is shallow
+  script:
+    - |
+      prev="$(git describe --tags --abbrev=0 "$CI_COMMIT_TAG^" 2&gt;/dev/null || true)"
+      keys="$(git log --format='%s%n%b' "${prev:+$prev..}$CI_COMMIT_TAG" \
+        | grep -owE '[A-Z][A-Z0-9_]+-[1-9][0-9]*' \
+        | sort -u -t- -k1,1 -k2,2n || true)"
+      echo "Tickets in $CI_COMMIT_TAG, compared with ${prev:-nothing (first tag)}:"
+      echo "$keys"
+      echo "key in ($(echo "$keys" | paste -sd, - | sed 's/,/, /g'))"</code></pre>
+<p>The job needs an image with git. On a bare Alpine image add <code>apk add --no-cache git</code> as the first script line.</p>
+
+<h2>Where the script goes wrong</h2>
+
+<h3>A shallow clone</h3>
+<p>CI systems clone one commit by default. Then there is no earlier tag to find, and the script either lists nothing or treats the whole history as one release. Fetch everything: <code>fetch-depth: 0</code> on GitHub, <code>GIT_DEPTH: 0</code> on GitLab, <code>clone: depth: full</code> on Bitbucket.</p>
+
+<h3>Words that look like keys</h3>
+<p><code>UTF-8</code>, <code>SHA-256</code>, <code>ISO-8601</code> and <code>CVE-2026-1234</code> all match the pattern. In the JQL they show up as warnings, or as somebody else's ticket if a project with that key happens to exist. Naming your projects in the pattern removes them:</p>
+<pre id="code-projects"><code>git log --format='%s%n%b' v1.4.2..v1.5.0 | grep -owE '(ABC|WEB)-[1-9][0-9]*' | sort -u</code></pre>
+
+<h3>A hotfix that was merged back</h3>
+<p>You release <code>v1.4.3</code> from a hotfix branch and merge that branch into main. The range <code>v1.4.2..v1.5.0</code> now contains the hotfix commits again, although they shipped in <code>v1.4.3</code>. This form leaves out everything that is already in <em>any</em> earlier tag (pipe it into the same <code>grep</code>):</p>
+<pre id="code-hotfix"><code>git log --format='%s%n%b' v1.5.0 --not $(git tag --merged v1.5.0 --list 'v*' | grep -vx 'v1.5.0')</code></pre>
+
+<h3>Several components in one repository</h3>
+<p>With a tag per component (<code>api@1.3.0</code>, <code>web@2.0.1</code>), compare each tag with the earlier tag of the same component, and count only the commits that touch its folders (again, pipe the result into the same <code>grep</code>):</p>
+<pre id="code-monorepo"><code>prev="$(git describe --tags --abbrev=0 --match 'api@*' 'api@1.3.0^')"
+git log --format='%s%n%b' "$prev..api@1.3.0" -- services/api libs/shared</code></pre>
+
+<h3>Keys that exist only in the branch name</h3>
+<p>A merge commit carries the branch name, but a squash merge does not: the new commit normally takes the pull request title as its subject. If your team squashes, put the key in the title.</p>
+
+<h3>Reverts</h3>
+<p><code>Revert "ABC-142 Add CSV export"</code> still contains <code>ABC-142</code>, so a ticket whose code was taken out again is listed as shipped. Look for subjects that start with <code>Revert</code> before you trust the list.</p>
+
+<h2>What a list of keys cannot tell you</h2>
+<p>The script answers "which tickets are in this tag". It does not know whether QA has tested them, which of the tickets planned for the release did not make it, or what a release contains when it is made of several repositories. And the answer stays in a CI log instead of on the Jira issue, where someone will later ask "which release was this in?".</p>
+<p><a href="/">Shipped</a> is a Jira app that works from the same tags. Your CI sends the commits on every tag, and Jira then shows on each issue which release it shipped in, a QA sign-off matrix per release, and the difference between what was planned and what shipped. It is free for sites with up to 10 users. The <a href="/guide.html">setup guide</a> has the CI step, and <a href="/process.html">the recommended release process</a> shows how the pieces fit.</p>
+</main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>
