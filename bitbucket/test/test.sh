@@ -8,6 +8,9 @@ set -euo pipefail
 IMAGE="${IMAGE:?set IMAGE to the image to test}"
 # Under the current directory, because Bitbucket only mounts paths inside the clone.
 work="$(mktemp -d -p "$PWD" .pipe-test.XXXXXX)"
+# Bitbucket runs the build and the containers it starts as different users, so the container
+# must be allowed into this directory and able to write its output there.
+chmod 0777 "$work"
 cleanup() {
   # The dry run writes its files as root, so remove them from inside a container.
   docker run --rm -v "$work:$work" --entrypoint rm "$IMAGE" -rf "$work/out" >/dev/null 2>&1 || true
