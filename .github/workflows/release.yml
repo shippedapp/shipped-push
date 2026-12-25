@@ -1,0 +1,53 @@
+# Runs in the public repository (shippedapp/shipped-push) when a version tag arrives.
+#   1. Builds the image that the Bitbucket Pipe runs and pushes it to ghcr.io.
+#   2. Drafts the GitHub release from CHANGELOG.md.
+# Publishing the draft is done by hand, because the box "Publish this Action to the GitHub
+# Marketplace" exists only on the release page.
+name: Release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: write
+  packages: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the script version matches the tag
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(bash shipped-push.sh --version)"
+          [ "$want" = "$have" ] || { echo "::error::tag $want but the script says $have"; exit 1; }
+          echo "VERSION=$want" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY}" >> "$GITHUB_ENV"
+      - name: Test the pipe image
+        run: |
+          cp shipped-push.sh LICENSE bitbucket/
+          docker build -t shipped-push-pipe:test bitbucket
+          IMAGE=shipped-push-pipe:test bash bitbucket/test/test.sh
+      - name: Build and push the pipe image (amd64 and arm64)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${GITHUB_REPOSITORY_OWNER}" --password-stdin
+          docker run --privileged --rm tonistiigi/binfmt --install arm64
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.version=${VERSION}" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            -t "${IMAGE}:${VERSION}" --push bitbucket
+      - name: Draft the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The section of CHANGELOG.md for this version, without its heading.
+          awk -v v="## v${VERSION} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md has no section for v${VERSION}"; exit 1; }
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME already exists, leaving it alone"
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+          fi

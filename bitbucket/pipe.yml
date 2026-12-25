@@ -1,0 +1,19 @@
+name: Shipped push
+image: ghcr.io/shippedapp/shipped-push:1.1.0
+category: Workflow automation
+description: Show in Jira which tickets shipped in each release. Sends the commits of a git tag range to Shipped for Jira Cloud.
+repository: https://bitbucket.org/shippedapp/shipped-push
+maintainer:
+  name: Shipped
+  website: https://shipped-app.dev
+  email: support@shipped-app.dev
+vendor:
+  name: Shipped
+  website: https://shipped-app.dev
+  email: support@shipped-app.dev
+tags:
+  - jira
+  - release
+  - git-tags
+  - qa
+  - release-notes

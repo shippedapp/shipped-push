@@ -30,7 +30,7 @@ jobs:
           component: api
           url: ${{ secrets.SHIPPED_URL }}
           secret: ${{ secrets.SHIPPED_SECRET }}</code></pre>
-<p>Snippets pin the script by version and SHA-256. The script needs bash, git, curl, openssl and jq.</p>
+<p>Bitbucket Pipelines and GitLab CI have their own forms: the <a href="https://bitbucket.org/shippedapp/shipped-push">Bitbucket Pipe</a> <code>shippedapp/shipped-push</code> and the <a href="https://gitlab.com/shippedapp/shipped-push">GitLab CI/CD component</a> of the same name. The other snippets download the script, pinned by version and SHA-256. The script needs bash, git, curl, openssl and jq.</p>
 <p>On GitHub: save the file as <code>.github/workflows/shipped.yml</code> at the top level of the repository (not inside another folder), on the branch you tag. Add <code>SHIPPED_URL</code> and <code>SHIPPED_SECRET</code> under <em>Settings → Secrets and variables → Actions</em>. The step runs when a tag is pushed; a commit alone does not start it. To tag without a terminal, open <em>Releases → Draft a new release → Choose a tag</em>, type the tag (for example <code>v1.0.0</code>), pick <em>Create new tag on publish</em> and publish.</p>
 <h2>4. Import history (optional)</h2>
 <p>From a local clone: <code>bash shipped-push.sh --component api --tag-glob 'v*' --backfill 20</code> sends your last 20 tags.</p>

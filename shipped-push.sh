@@ -9,7 +9,7 @@
 #             2 = configuration error (missing component/URL/secret, not a git repo, bad tag).
 set -euo pipefail
 
-SHIPPED_PUSH_VERSION="1.0.0"
+SHIPPED_PUSH_VERSION="1.1.0"
 
 usage() {
   cat <<'EOF'
@@ -134,6 +134,8 @@ detect_run_url() {
 detect_repo_url() {
   if [ -n "${GITHUB_REPOSITORY:-}" ]; then echo "${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY}"; return; fi
   if [ -n "${CI_PROJECT_URL:-}" ]; then echo "$CI_PROJECT_URL"; return; fi
+  # Bitbucket Pipelines clones through a proxy, so the remote there is an http:// address.
+  if [ -n "${BITBUCKET_BUILD_NUMBER:-}" ] && [ -n "${BITBUCKET_REPO_FULL_NAME:-}" ]; then echo "https://bitbucket.org/${BITBUCKET_REPO_FULL_NAME}"; return; fi
   local remote
   remote="$(git remote get-url origin 2>/dev/null || true)"
   [ -n "$remote" ] || return 0
@@ -182,7 +184,7 @@ SHALLOW=0
 if [ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)" = "true" ]; then
   log "shallow clone detected, fetching full history and tags"
   if ! git fetch --unshallow --tags --quiet 2>/dev/null; then
-    warn "could not unshallow the clone; ranges may be incomplete. Use fetch-depth: 0 (GitHub) / GIT_DEPTH: 0 (GitLab)."
+    warn "could not unshallow the clone; ranges may be incomplete. Use fetch-depth: 0 (GitHub), GIT_DEPTH: 0 (GitLab) or clone depth: full (Bitbucket)."
     SHALLOW=1
   fi
 fi
@@ -339,8 +341,16 @@ if [ -n "$BACKFILL" ]; then
   log "backfilling ${#TAGS[@]} tag(s) for component '$COMPONENT'"
   for t in "${TAGS[@]}"; do push_tag "$t"; done
 else
-  [ -n "$TAG" ] || TAG="$(detect_tag)"
-  [ -n "$TAG" ] || die_config "no tag given and none detected at HEAD matching '$TAG_GLOB'. Pass --tag or run on a tag build."
+  if [ -z "$TAG" ]; then
+    TAG="$(detect_tag)"
+    [ -n "$TAG" ] || die_config "no tag given and none detected at HEAD matching '$TAG_GLOB'. Pass --tag or run on a tag build."
+    # A tag build for some other family of tags (another component of a monorepo) is not ours to send.
+    # shellcheck disable=SC2053
+    if [[ "$TAG" != $TAG_GLOB ]]; then
+      log "tag '$TAG' does not match '$TAG_GLOB'; nothing to send"
+      exit 0
+    fi
+  fi
   push_tag "$TAG"
 fi
 

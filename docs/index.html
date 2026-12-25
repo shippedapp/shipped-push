@@ -3,7 +3,12 @@
 <header><a class="brand" href="/">Shipped</a><nav><a href="/guide.html">Guide</a><a href="/process.html">Process</a><a href="/security.html">Security</a><a href="/support.html">Support</a></nav></header><main>
 <h1>Jira says what you planned to ship.<br>Git knows what you shipped.</h1>
 <p class="lead">Shipped reads your semver tags and commits, finds the tickets in each component version, flags drift between Jira and reality, and lets QA mark each ticket tested. One CI step, any git host, and your data never leaves Atlassian.</p>
-<a class="cta" href="https://marketplace.atlassian.com/">Get it on the Atlassian Marketplace</a><a class="cta secondary" href="/guide.html">Read the setup guide</a>
+<a class="cta" href="https://marketplace.atlassian.com/apps/3668205863">Get it on the Atlassian Marketplace</a><a class="cta secondary" href="/guide.html">Read the setup guide</a>
+<figure class="demo">
+<video id="demo" autoplay muted loop playsinline preload="metadata" poster="/assets/loop-poster.jpg" width="1280" height="720" aria-label="Screen recording of Shipped in Jira: the release matrix lists every ticket that shipped in release 2026.11, and a tester marks two of them Passed."><source src="/assets/loop.mp4" type="video/mp4"></video>
+<script>if(matchMedia("(prefers-reduced-motion: reduce)").matches){var v=document.getElementById("demo");v.removeAttribute("autoplay");v.pause();v.controls=true}</script>
+<figcaption><a href="https://youtu.be/6gpF0WBCS7A">Watch the one-minute video</a></figcaption>
+</figure>
 <div class="grid">
   <div class="card"><h3>Release scope from git</h3><p>Every ticket in api 1.5.0, web 3.2.1 and worker 0.9.0, found automatically from the commits between tags. No Fix Version guesswork.</p></div>
   <div class="card"><h3>QA sign-off in one matrix</h3><p>Mark tickets Passed, Failed or Blocked across components, in bulk. Know exactly what's left before you release.</p></div>
@@ -14,10 +19,10 @@
 </div>
 <h2>How it works</h2>
 <ol>
-<li>Install Shipped from the Atlassian Marketplace and open <em>Apps → Shipped</em>.</li>
+<li>Install Shipped from the <a href="https://marketplace.atlassian.com/apps/3668205863">Atlassian Marketplace</a> and open <em>Apps → Shipped</em>.</li>
 <li>Copy one step into your CI. On every tag push it sends the commit messages since the previous tag.</li>
 <li>Group component versions into a release and let QA work through the matrix.</li>
 </ol>
 <h2>Pricing</h2>
-<p>Free for Jira sites with up to 10 users. Every site gets a 30-day free trial. See the Marketplace listing for current prices.</p>
+<p>Free for Jira sites with up to 10 users. Every site gets a 30-day free trial. See the <a href="https://marketplace.atlassian.com/apps/3668205863?tab=pricing">Marketplace listing</a> for current prices.</p>
 </main><footer><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="https://github.com/shippedapp/shipped-push">Push script on GitHub</a><br>Shipped is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</footer></body></html>

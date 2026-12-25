@@ -1,0 +1,13 @@
+# Tests the pipe on every push to this repository. The released image is built and pushed to
+# ghcr.io by the release workflow of https://github.com/shippedapp/shipped-push.
+image: atlassian/default-image:4
+
+pipelines:
+  default:
+    - step:
+        name: Test the pipe image
+        services:
+          - docker
+        script:
+          - docker build -t shipped-push-pipe:test .
+          - IMAGE=shipped-push-pipe:test bash test/test.sh

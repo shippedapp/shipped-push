@@ -1,5 +1,5 @@
-name: Shipped push
-description: Send the commits of a git tag range to Shipped, git-tag release tracking for Jira Cloud.
+name: 'Shipped: Jira release tracking from git tags'
+description: Show in Jira which tickets shipped in each release. Sends the commits of a git tag range to Shipped for Jira Cloud.
 author: Shipped
 branding:
   icon: package

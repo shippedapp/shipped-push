@@ -1,0 +1,74 @@
+spec:
+  description: Show in Jira which tickets shipped in each release. Sends the commits of a git tag range to Shipped for Jira Cloud.
+  component: [sha]
+  inputs:
+    component:
+      description: Component name in Shipped, for example api.
+    tag_glob:
+      default: 'v*'
+      description: Which tags belong to this component, for example api@*. A pipeline for any other tag sends nothing.
+    tag:
+      default: ''
+      description: Tag to send. Default is the tag of the pipeline.
+    paths:
+      default: ''
+      description: Monorepo path filter, space separated. Only commits that touch these paths are sent.
+    backfill:
+      default: ''
+      description: Send the last N matching tags, oldest first, instead of one tag.
+    skip_prerelease_base:
+      type: boolean
+      default: false
+      description: Compute the range from the previous tag that is not a pre-release.
+    no_authors:
+      type: boolean
+      default: false
+      description: Do not send author names.
+    strict:
+      type: boolean
+      default: false
+      description: Fail the job when Shipped rejects the push. By default the job warns and passes.
+    stage:
+      default: deploy
+      description: Stage of the job. Not .pre or .post unless other jobs run on tags, because GitLab does not start a pipeline that has only such jobs.
+    job_name:
+      default: shipped
+      description: Name of the job. Change it to include the component more than once.
+    image:
+      default: alpine:3.25
+      description: Image of the job. An Alpine image, or any image that already has bash, git, curl, openssl and jq.
+---
+"$[[ inputs.job_name ]]":
+  stage: $[[ inputs.stage ]]
+  image: $[[ inputs.image ]]
+  rules:
+    - if: $CI_COMMIT_TAG
+  variables:
+    GIT_DEPTH: 0   # full history: the previous tag has to be in the clone
+    SHIPPED_COMPONENT: "$[[ inputs.component ]]"
+    SHIPPED_PUSH_TAG_GLOB: "$[[ inputs.tag_glob ]]"
+    SHIPPED_PUSH_TAG: "$[[ inputs.tag ]]"
+    SHIPPED_PUSH_PATHS: "$[[ inputs.paths ]]"
+    SHIPPED_PUSH_BACKFILL: "$[[ inputs.backfill ]]"
+    SHIPPED_PUSH_SKIP_PRERELEASE_BASE: "$[[ inputs.skip_prerelease_base ]]"
+    SHIPPED_PUSH_NO_AUTHORS: "$[[ inputs.no_authors ]]"
+    SHIPPED_PUSH_STRICT: "$[[ inputs.strict ]]"
+    # The script comes from the same commit as this component.
+    SHIPPED_PUSH_SCRIPT_URL: "$CI_SERVER_URL/shippedapp/shipped-push/-/raw/$[[ component.sha ]]/shipped-push.sh"
+  script:
+    - if command -v apk > /dev/null; then apk add --no-cache bash coreutils curl git jq openssl; fi
+    - |
+      curl -fsSL -o /tmp/shipped-push.sh "$SHIPPED_PUSH_SCRIPT_URL" || true
+      if ! head -n 1 /tmp/shipped-push.sh 2>/dev/null | grep -q '^#!/usr/bin/env bash'; then
+        echo "shipped: ERROR: could not download shipped-push.sh from $SHIPPED_PUSH_SCRIPT_URL"
+        echo "shipped: the component project has to be readable without signing in"
+        exit 2
+      fi
+      set -- --tag-glob "$SHIPPED_PUSH_TAG_GLOB"
+      if [ -n "$SHIPPED_PUSH_TAG" ]; then set -- "$@" --tag "$SHIPPED_PUSH_TAG"; fi
+      if [ -n "$SHIPPED_PUSH_PATHS" ]; then set -- "$@" --paths "$SHIPPED_PUSH_PATHS"; fi
+      if [ -n "$SHIPPED_PUSH_BACKFILL" ]; then set -- "$@" --backfill "$SHIPPED_PUSH_BACKFILL"; fi
+      if [ "$SHIPPED_PUSH_SKIP_PRERELEASE_BASE" = "true" ]; then set -- "$@" --skip-prerelease-base; fi
+      if [ "$SHIPPED_PUSH_NO_AUTHORS" = "true" ]; then set -- "$@" --no-authors; fi
+      if [ "$SHIPPED_PUSH_STRICT" = "true" ]; then set -- "$@" --strict; fi
+      bash /tmp/shipped-push.sh "$@"
